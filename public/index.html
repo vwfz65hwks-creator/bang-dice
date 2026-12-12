@@ -111,7 +111,7 @@ function joinByCode(){const c=($('#rc').value||'').trim();if(c)join(c)}
 const leave=()=>{send({t:'leave'});room=null;render()};
 const startGame=()=>send({t:'start'}),addBot=()=>send({t:'addBot'}),delBot=()=>send({t:'delBot'});
 const again=()=>send({t:'again'});
-const doRoll=()=>send({t:'roll',keep:held}),doStop=()=>send({t:'stop'}),pick=j=>send({t:'pick',j}),skipTurn=()=>send({t:'skip'}),toggleAuto=()=>send({t:'auto'});
+const doRoll=()=>send({t:'roll',keep:held.map(x=>x?0:1)}),doStop=()=>send({t:'stop'}),pick=j=>send({t:'pick',j}),skipTurn=()=>send({t:'skip'}),toggleAuto=()=>send({t:'auto'});
 function hold(i){held[i]=held[i]?0:1;render()}
 function lockedAt(st,i){return st.dice[i]==1&&!(cur(st).ch=='blackjack'&&cnt(st,1)<3)}
 
@@ -144,17 +144,17 @@ function roomView(){
   const k=st.turn+':'+st.rolls+':'+st.phase;if(k!=hk){held=[0,0,0,0,0];hk=k}
   const P=cur(st),play=st.status=='play',mine=play&&my==st.turn,mp=my>=0?st.players[my]:null;
   if(st.status=='over')h+=`<div class="win">🏆 ${esc(st.winner)} 獲勝！</div>`+(isHost?'<div style="text-align:center"><button onclick="again()">再來一局</button></div>':'<p class="c" style="text-align:center">等房主開始下一局…</p>');
-  h+='<div class="pl">'+st.players.map((p,i)=>`<div class="card${play&&i==st.turn?' on':''}${p.alive?'':' dead'}"><b>${esc(p.name)}${p.id==me.id?'（你）':''}${p.online===false?'（離線）':''}</b><div>${esc(CH[p.ch].n)}｜${p.role?ROLES[p.role]:'❓ 身分未知'}</div><div>${p.alive?'❤️'.repeat(p.life):'💀'}</div><div>${p.arrows?'🏹×'+p.arrows:'&nbsp;'}</div><small class="c">${esc(CH[p.ch].d)}</small></div>`).join('')+'</div>';
+  h+='<div class="pl">'+st.players.map((p,i)=>`<div class="card${play&&i==st.turn?' on':''}${p.alive?'':' dead'}"><b>${esc(p.name)}${p.id==me.id?'（你）':''}${p.online===false?'（離線）':''}</b><div>${esc(CH[p.ch].n)}｜${p.role?ROLES[p.role]:'❓ 身分未知'}</div><div>${p.alive?'❤️'.repeat(p.life)+'🖤'.repeat(Math.max(0,p.max-p.life))+' '+p.life+'/'+p.max:'💀（原本 '+p.max+' 血）'}</div><div>${p.arrows?'🏹×'+p.arrows:'&nbsp;'}</div><small class="c">${esc(CH[p.ch].d)}</small></div>`).join('')+'</div>';
   if(mp&&mp.role)h+=`<p class="c">你的身分：<b>${ROLES[mp.role]}</b>　目標：${st.three?GOAL3[mp.role]:GOAL[mp.role]}</p>`;
   if(mp&&mp.ch=='bart'&&play)h+=`<label class="c"><input type="checkbox" style="width:auto" ${mp.auto?'checked':''} onchange="toggleAuto()"> 受到射擊／格林機槍傷害時自動拿箭抵擋</label>`;
   if(play)h+=`<p class="c">🏹 箭堆剩 ${st.pile}　｜　輪到 <b>${esc(P.name)}</b>（已擲 ${st.rolls}/${st.max}）</p>`;
   h+='<div class="dice">'+st.dice.map((d,i)=>{
     if(d<0)return '<div class="die" style="background:var(--card);color:var(--mut)"><span>🎲</span></div>';
     const f=F[d],lk=lockedAt(st,i);
-    return `<button class="die${held[i]?' held':''}${lk?' lock':''}" style="background:${f.c}" ${mine&&st.phase=='roll'&&!lk?`onclick="hold(${i})"`:'disabled'}><span>${f.e}</span><small>${f.s||''}${f.n}</small></button>`}).join('')+'</div>';
+    return `<button class="die${held[i]?' held':''}${lk?' lock':''}" style="background:${f.c}" ${mine&&st.phase=='roll'&&!lk?`onclick="hold(${i})"`:'disabled'}><span>${f.e}</span><small>${f.s||''}${f.n}</small>${held[i]?'<small>🔄 重擲</small>':''}</button>`}).join('')+'</div>';
   if(mine&&st.phase=='roll'){
     h+=st.rolls==0?'<div style="text-align:center"><button onclick="doRoll()">🎲 擲骰</button></div>'
-      :`<div style="text-align:center"><button onclick="doRoll()">重擲未保留的骰子</button><button class="g" onclick="doStop()">不擲了，結算</button><p class="c">點骰子可保留（${P.ch=='blackjack'?'黑傑克可重擲炸藥':'炸藥不能重擲'}）</p></div>`;
+      :`<div style="text-align:center"><button onclick="doRoll()" ${held.some(x=>x)?'':'disabled'}>重擲選取的骰子</button><button class="g" onclick="doStop()">不擲了，結算</button><p class="c">點骰子＝選取要重擲的骰子，沒選的會保留（${P.ch=='blackjack'?'黑傑克可重擲炸藥':'炸藥不能重擲'}）</p></div>`;
   }else if(mine&&st.queue.length){
     const q=st.queue[0],t=targets(st,q);
     h+=`<p style="text-align:center"><b>${QL[q]}</b>（剩 ${st.queue.length} 個動作）</p>`;
