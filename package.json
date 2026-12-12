@@ -1,0 +1,9 @@
+{
+  "name": "bang-dice-online",
+  "version": "1.0.0",
+  "description": "砰！骰子版 — 多人連線網頁遊戲",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "dependencies": { "ws": "^8.18.0" },
+  "engines": { "node": ">=18" }
+}
