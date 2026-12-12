@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>砰！骰子版</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6ecd9;--fg:#2b1d10;--card:#fffaf0;--bd:#c9a66b;--ac:#a63d2a;--mut:#7a6650;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1d1610;--fg:#f1e3c8;--card:#2a2016;--bd:#6b5333;--ac:#e0674f;--mut:#b8a283;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1d1610;--fg:#f1e3c8;--card:#2a2016;--bd:#6b5333;--ac:#e0674f;--mut:#b8a283;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 "Noto Sans TC","PingFang TC",system-ui,sans-serif}
+#app{max-width:720px;margin:0 auto;padding:16px}
+h1{margin:.2em 0;font-family:Georgia,"Noto Serif TC",serif;color:var(--ac)}
+h3{margin:1em 0 .4em}
+.c{color:var(--mut);margin:.5em 0}
+input{width:100%;box-sizing:border-box;padding:10px;border:2px solid var(--bd);border-radius:8px;background:var(--card);color:var(--fg);font-size:16px;margin:8px 0}
+button{padding:10px 14px;border:0;border-radius:8px;background:var(--ac);color:#fff;font-size:16px;cursor:pointer;margin:4px 4px 4px 0}
+button:disabled{opacity:.45;cursor:default}
+button.g{background:transparent;color:var(--fg);border:1px solid var(--bd)}
+.card{background:var(--card);border:2px solid var(--bd);border-radius:10px;padding:8px 10px}
+.card.on{border-color:var(--ac);box-shadow:0 0 0 2px var(--ac)}
+.card.dead{opacity:.45}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0}
+.pl{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.top{display:flex;justify-content:space-between;align-items:center}
+.dice{display:flex;gap:8px;justify-content:center;margin:12px 0;flex-wrap:wrap}
+.die{width:84px;height:84px;border-radius:14px;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;border:3px solid transparent;padding:0;margin:0;opacity:1}
+.die span{font-size:34px;line-height:1}.die small{font-size:12px}
+.die.held{border-color:#ffd54a;transform:translateY(-6px)}
+.die.lock{outline:3px dashed #fff8}
+.win{text-align:center;font-size:22px;font-weight:700;padding:12px;background:var(--card);border:2px solid var(--ac);border-radius:10px;margin:8px 0}
+.log{font-size:14px;color:var(--mut);max-height:180px;overflow:auto}
+#toast{position:fixed;left:0;right:0;bottom:calc(16px + env(safe-area-inset-bottom,0px));text-align:center;pointer-events:none}
+#toast span{background:#000c;color:#fff;padding:8px 14px;border-radius:8px}
+summary{cursor:pointer;margin:10px 0}
+a{color:var(--ac)}
+nav{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;max-width:720px;margin:0 auto;padding:12px 16px}
+nav a{margin-left:14px;text-decoration:none;font-weight:600}
+.hero{text-align:center;padding:36px 16px 20px;background:var(--card);border-bottom:3px solid var(--bd)}
+.hero h1{font-size:44px;margin:0}
+.btn{display:inline-block;margin-top:12px;padding:12px 22px;border-radius:10px;background:var(--ac);color:#fff;text-decoration:none;font-weight:700}
+main.site{max-width:720px;margin:0 auto;padding:0 16px 40px}
+main.site h2,#app h2{border-bottom:2px solid var(--bd);padding-bottom:4px;margin-top:1.6em}
+.fg{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.fg .card span{font-size:30px}
+table{border-collapse:collapse;width:100%}td,th{border:1px solid var(--bd);padding:6px 8px;text-align:center}
+footer.site{text-align:center;color:var(--mut);padding:20px}
+body.ingame .site{display:none}
+</style>
+</head>
+<body>
+<header class="site"><nav><b>🎲 砰！骰子版</b><span><a href="#play">大廳</a><a href="#rules">玩法</a><a href="#dice">骰面</a><a href="#roles">身分</a><a href="#chars">角色</a></span></nav>
+<section class="hero"><h1>砰！骰子版</h1><p class="c">西部槍戰骰子對決・3–8 人・約 15 分鐘・隱藏身分</p><a class="btn" href="#play">進入遊戲大廳 →</a></section></header>
+<div id="app"></div>
+<main class="site">
+<h2 id="rules">玩法</h2>
+<p>輪到你時先擲 5 顆骰子，最多可擲 3 次（幸運杜克 4 次）。第一次之後，點選想重擲的骰子再按重擲，沒選的會保留；最後一次必須接受結果。所有骰子都必須使用，順序是：箭（擲出立刻生效）→ 炸藥 → 射擊 1／2（先全部指定，再同時結算）→ 啤酒 → 格林機槍。目標依你的隱藏身分而定。</p>
+<h2 id="dice">骰面</h2>
+<div class="fg">
+<div class="card"><span>🏹</span><b> 印第安箭</b><br>擲出立刻拿 1 支箭（這顆骰子仍可重擲）。箭堆被拿完時印第安人攻擊：每人依手上箭數扣命，然後所有箭歸還，你再繼續拿剩下的箭。</div>
+<div class="card"><span>🧨</span><b> 炸藥</b><br>不能重擲。3 顆以上立刻結束擲骰並扣 1 命。</div>
+<div class="card"><span>🎯</span><b> 射擊 1</b><br>射擊左右相鄰的玩家，對方扣 1 命。</div>
+<div class="card"><span>🎯</span><b> 射擊 2</b><br>射擊左右隔一位的玩家，對方扣 1 命。場上只剩 2 到 3 人時當射擊 1 用。</div>
+<div class="card"><span>🍺</span><b> 啤酒</b><br>任一玩家回 1 命，可以選自己；對象已是滿血就浪費。生命不會超過開局上限。</div>
+<div class="card"><span>🔫</span><b> 格林機槍</b><br>3 顆以上：其他人各扣 1 命，並丟掉自己所有的箭。</div>
+</div>
+<h2 id="roles">身分與勝利條件</h2>
+<table><tr><th>人數</th><th>警長</th><th>副警長</th><th>歹徒</th><th>叛徒</th></tr>
+<tr><td>4</td><td>1</td><td>0</td><td>2</td><td>1</td></tr><tr><td>5</td><td>1</td><td>1</td><td>2</td><td>1</td></tr><tr><td>6</td><td>1</td><td>1</td><td>3</td><td>1</td></tr><tr><td>7</td><td>1</td><td>2</td><td>3</td><td>1</td></tr><tr><td>8</td><td>1</td><td>2</td><td>3</td><td>2</td></tr></table>
+<p>3 人局：身分公開，只有副警長、歹徒、叛徒，由副警長先手。副警長要親手消滅叛徒，叛徒要親手消滅歹徒，歹徒要親手消滅副警長；若目標被別人解決，則剩下的兩人改為爭奪最後倖存者。8 人局的兩名叛徒各自為戰。</p>
+<p>警長與副警長：殲滅所有歹徒與叛徒。歹徒：殺死警長。叛徒：成為最後的倖存者。警長身分公開，其他人隱藏到被淘汰為止。</p>
+<p>警長被淘汰時，若只剩叛徒一人活著，叛徒獲勝，否則歹徒獲勝；所有人同時被淘汰也是歹徒獲勝。8 人局若警長先死、場上還有兩名叛徒，歹徒獲勝。計算座位距離時，在「之前的回合」被淘汰的玩家不算，本回合才被淘汰的玩家仍佔著位置（但不能被選為目標）。</p>
+<h2 id="chars">角色</h2><p>開局每位玩家隨機抽到一位角色（警長生命 +2）。</p><div class="fg" id="chars-list"></div>
+</main>
+<footer class="site">非官方粉絲製作・骰面圖示為原創 emoji 設計・角色與身分規則依官方規則書整理</footer>
+<div id="toast"></div>
+<script src="/game.js"></script>
+<script>
+(()=>{const s=document.createElement('style');s.textContent='#fx{position:fixed;left:0;right:0;top:calc(10px + env(safe-area-inset-top,0px));display:flex;flex-direction:column;align-items:center;gap:6px;z-index:50;pointer-events:none;padding:0 10px}.fxi{max-width:520px;padding:10px 14px;border-radius:10px;color:#fff;font-weight:700;box-shadow:0 4px 14px #0006;animation:fxin .25s ease-out}.fxi.hit{background:#b91c1c;font-size:18px}.fxi.warn{background:#c2410c}.fxi.info{background:#374151}.fxi.good{background:#15803d}@keyframes fxin{from{transform:translateY(-14px);opacity:0}to{transform:none;opacity:1}}#flash{position:fixed;inset:0;background:#dc2626;opacity:0;pointer-events:none;z-index:40}#flash.on{animation:fl .6s ease-out}@keyframes fl{0%{opacity:.35}100%{opacity:0}}';document.head.appendChild(s);const d=document.createElement('div');d.id='fx';document.body.appendChild(d);const f=document.createElement('div');f.id='flash';document.body.appendChild(f)})();
+let lastCode=null,lastEv=0;
+function fx(t,c){
+  const box=$('#fx');if(!box)return;
+  const el=document.createElement('div');el.className='fxi '+c;el.textContent=t;box.appendChild(el);
+  while(box.children.length>4)box.removeChild(box.firstChild);
+  setTimeout(()=>{if(el.parentNode)el.parentNode.removeChild(el)},c=='hit'?4200:3200);
+  if(c=='hit'){const f=$('#flash');if(f){f.classList.remove('on');void f.offsetWidth;f.classList.add('on')}try{navigator.vibrate&&navigator.vibrate(180)}catch(e){}}
+}
+function evMsg(e,st,my){
+  const N=i=>(i!=null&&i>=0&&st.players[i])?st.players[i].name:'某人';
+  const to=e.to===my,fr=e.from===my;
+  switch(e.t){
+    case 'indian':return {t:'🏹 印第安人攻擊！每人依手上的箭扣命',c:'warn'};
+    case 'gatling':return fr?{t:'🔫 你啟動了格林機槍！',c:'info'}:{t:'🔫 '+N(e.from)+' 啟動格林機槍！所有其他人 −1 命',c:'warn'};
+    case 'dmg':{
+      if(!to){return(fr&&e.kind=='bull')?{t:'🎯 你射擊了 '+N(e.to)+'（−'+e.n+' 命）',c:'info'}:null}
+      let t=e.kind=='bull'?'🎯 '+N(e.from)+' 射擊了你！':e.kind=='gat'?'🔫 '+N(e.from)+' 的格林機槍打中你！':e.kind=='ind'?'🏹 你被印第安人打中！':'🧨 炸藥在你手上爆炸！';
+      t+=' −'+e.n+' 命（剩 '+e.life+'）';if(e.dead)t+=' 💀 你被淘汰了';
+      return {t,c:'hit'};
+    }
+    case 'bart':return to?{t:'🛡️ 你拿了一支箭，擋下了傷害',c:'info'}:null;
+    case 'arrow':return(to&&e.why=='gringo')?{t:'🏹 '+N(e.from)+' 是艾爾·格林戈，你被迫拿了一支箭',c:'warn'}:null;
+    case 'kit':return to?{t:'🔫 '+N(e.from)+'（基特）丟掉了你的一支箭',c:'info'}:null;
+    case 'heal':if(!to||!(e.n>0))return null;return fr?{t:'💚 你回復了 '+e.n+' 命',c:'good'}:{t:(e.src=='sid'?'🌟 ':'🍺 ')+N(e.from)+' 讓你回復 '+e.n+' 命',c:'good'};
+  }
+  return null;
+}
+function showEvents(st){
+  if(lastCode!==st.code){lastCode=st.code;lastEv=st.evn||0;return}
+  const my=st.players.findIndex(p=>p.id==me.id);
+  (st.evs||[]).filter(e=>e.n>lastEv).forEach(e=>{const m=evMsg(e,st,my);if(m)fx(m.t,m.c)});
+  lastEv=st.evn||lastEv;
+}
+const {ROLES,GOAL,GOAL3,F,CH,cur,cnt,targets}=G;
+const QL={2:'🎯 射擊 1：選擇目標',3:'🎯 射擊 2：選擇目標',4:'🍺 啤酒：選擇回血對象',6:'🔫 基特：選擇要丟掉一支箭的玩家',7:'🌟 席德：選擇回 1 命的玩家',8:'🍺 斯萊布：選擇要加倍的射擊目標'};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ls=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const sv=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+let me={id:ls('bd_id')||('u'+Math.random().toString(36).slice(2,12)+Date.now().toString(36)),name:ls('bd_name')||''};
+sv('bd_id',me.id);
+let ws=null,rooms=[],room=null,held=[0,0,0,0,0],hk='',online=false,retry=0;
+
+function toast(m){const t=$('#toast');if(!t)return;t.innerHTML='<span>'+esc(m)+'</span>';setTimeout(()=>{t.innerHTML=''},2500)}
+const send=o=>{if(ws&&ws.readyState==1)ws.send(JSON.stringify(o));else toast('尚未連線，請稍候')};
+function connect(){
+  ws=new WebSocket((location.protocol=='https:'?'wss://':'ws://')+location.host);
+  ws.onopen=()=>{online=true;retry=0;conn();send({t:'hello',id:me.id})};
+  ws.onmessage=e=>{
+    let m;try{m=JSON.parse(e.data)}catch(x){return}
+    if(m.t=='lobby'){rooms=m.rooms;if(!room)list()}
+    else if(m.t=='room'){showEvents(m.st);room=m.st;render()}
+    else if(m.t=='left'){room=null;lastCode=null;render()}
+    else if(m.t=='err')toast(m.m);
+  };
+  ws.onclose=()=>{online=false;conn();setTimeout(connect,Math.min(5000,1000+retry++*500))};
+  ws.onerror=()=>{try{ws.close()}catch(e){}};
+}
+setInterval(()=>{if(ws&&ws.readyState==1)ws.send('{"t":"ping"}')},25000);
+function conn(){const el=$('#conn');if(el)el.textContent=online?'🟢 已連線':'🔴 連線中…（第一次開啟可能要等約 1 分鐘）'}
+
+const getName=()=>{me.name=($('#nm')?$('#nm').value:me.name).trim();sv('bd_name',me.name);return me.name};
+function create(){if(!getName())return toast('請先輸入暱稱');send({t:'create',name:me.name})}
+function join(c){if(!getName())return toast('請先輸入暱稱');send({t:'join',code:c,name:me.name})}
+function joinByCode(){const c=($('#rc').value||'').trim();if(c)join(c)}
+const leave=()=>{send({t:'leave'});room=null;render()};
+const startGame=()=>send({t:'start'}),addBot=()=>send({t:'addBot'}),delBot=()=>send({t:'delBot'});
+const again=()=>send({t:'again'});
+const doRoll=()=>send({t:'roll',keep:held.map(x=>x?0:1)}),doStop=()=>send({t:'stop'}),pick=j=>send({t:'pick',j}),skipTurn=()=>send({t:'skip'}),toggleAuto=()=>send({t:'auto'});
+function hold(i){held[i]=held[i]?0:1;render()}
+function lockedAt(st,i){return st.dice[i]==1&&!(cur(st).ch=='blackjack'&&cnt(st,1)<3)}
+
+function lobby(){
+  if(!$('#nm')){
+    $('#app').innerHTML=`<h2 id="play">遊戲大廳</h2>
+<p class="c" id="conn"></p>
+<p class="c">輸入暱稱後建立房間，把畫面上的網址和房號傳給朋友，大家就能一起玩。</p>
+<input id="nm" placeholder="你的暱稱" maxlength="12" value="${esc(me.name)}" oninput="getName()">
+<button onclick="create()">＋ 建立房間</button>
+<div class="row"><input id="rc" placeholder="輸入房號加入" inputmode="numeric" maxlength="4" style="margin:0"><button onclick="joinByCode()" style="margin:0">加入</button></div>
+<h3>等待中的房間</h3><div id="list"></div>`;
+  }
+  conn();list();
+}
+function list(){
+  const el=$('#list');if(!el)return;
+  el.innerHTML=rooms.length?rooms.map(r=>`<div class="card row"><span>房間 ${esc(r.code)}｜房主 ${esc(r.host)}｜${r.n}/8 人</span><button onclick="join('${esc(r.code)}')">加入</button></div>`).join(''):'<p class="c">目前沒有房間，建立一個吧！</p>';
+}
+function roomView(){
+  const st=room,a=$('#app');
+  const my=st.players.findIndex(p=>p.id==me.id),isHost=st.host==me.id;
+  let h=`<div class="top"><b>房間 ${esc(st.code)}</b><button class="g" onclick="leave()">離開</button></div>`;
+  if(st.status=='lobby'){
+    h+=`<h3>等待玩家（${st.players.length}/8）</h3><div class="pl">`+st.players.map(p=>`<div class="card">${esc(p.name)}${p.id==st.host?' 👑':''}${p.online===false?'（離線）':''}</div>`).join('')+'</div>';
+    h+=`<p class="c">請朋友打開這個網站，輸入房號 <b>${esc(st.code)}</b> 或從大廳加入。</p>`;
+    h+=isHost?`<button ${st.players.length<3?'disabled':''} onclick="startGame()">開始遊戲（需 3–8 人）</button><button class="g" ${st.players.length>=8?'disabled':''} onclick="addBot()">＋ 電腦玩家</button><button class="g" onclick="delBot()">－ 移除電腦</button>`:'<p class="c">等待房主開始…</p>';
+    a.innerHTML=h;return;
+  }
+  const k=st.turn+':'+st.rolls+':'+st.phase;if(k!=hk){held=[0,0,0,0,0];hk=k}
+  const P=cur(st),play=st.status=='play',mine=play&&my==st.turn,mp=my>=0?st.players[my]:null;
+  if(st.status=='over')h+=`<div class="win">🏆 ${esc(st.winner)} 獲勝！</div>`+(isHost?'<div style="text-align:center"><button onclick="again()">再來一局</button></div>':'<p class="c" style="text-align:center">等房主開始下一局…</p>');
+  h+='<div class="pl">'+st.players.map((p,i)=>`<div class="card${play&&i==st.turn?' on':''}${p.alive?'':' dead'}"><b>${esc(p.name)}${p.id==me.id?'（你）':''}${p.online===false?'（離線）':''}</b><div>${esc(CH[p.ch].n)}｜${p.role?ROLES[p.role]:'❓ 身分未知'}</div><div>${p.alive?'❤️'.repeat(p.life)+'🖤'.repeat(Math.max(0,p.max-p.life))+' '+p.life+'/'+p.max:'💀（原本 '+p.max+' 血）'}</div><div>${p.arrows?'🏹×'+p.arrows:'&nbsp;'}</div><small class="c">${esc(CH[p.ch].d)}</small></div>`).join('')+'</div>';
+  if(mp&&mp.role)h+=`<p class="c">你的身分：<b>${ROLES[mp.role]}</b>　目標：${st.three?GOAL3[mp.role]:GOAL[mp.role]}</p>`;
+  if(mp&&mp.ch=='bart'&&play)h+=`<label class="c"><input type="checkbox" style="width:auto" ${mp.auto?'checked':''} onchange="toggleAuto()"> 受到射擊／格林機槍傷害時自動拿箭抵擋</label>`;
+  if(play)h+=`<p class="c">🏹 箭堆剩 ${st.pile}　｜　輪到 <b>${esc(P.name)}</b>（已擲 ${st.rolls}/${st.max}）</p>`;
+  h+='<div class="dice">'+st.dice.map((d,i)=>{
+    if(d<0)return '<div class="die" style="background:var(--card);color:var(--mut)"><span>🎲</span></div>';
+    const f=F[d],lk=lockedAt(st,i);
+    return `<button class="die${held[i]?' held':''}${lk?' lock':''}" style="background:${f.c}" ${mine&&st.phase=='roll'&&!lk?`onclick="hold(${i})"`:'disabled'}><span>${f.e}</span><small>${f.s||''}${f.n}</small>${held[i]?'<small>🔄 重擲</small>':''}</button>`}).join('')+'</div>';
+  if(mine&&st.phase=='roll'){
+    h+=st.rolls==0?'<div style="text-align:center"><button onclick="doRoll()">🎲 擲骰</button></div>'
+      :`<div style="text-align:center"><button onclick="doRoll()" ${held.some(x=>x)?'':'disabled'}>重擲選取的骰子</button><button class="g" onclick="doStop()">不擲了，結算</button><p class="c">點骰子＝選取要重擲的骰子，沒選的會保留（${P.ch=='blackjack'?'黑傑克可重擲炸藥':'炸藥不能重擲'}）</p></div>`;
+  }else if(mine&&st.queue.length){
+    const q=st.queue[0],t=targets(st,q);
+    h+=`<p style="text-align:center"><b>${QL[q]}</b>（剩 ${st.queue.length} 個動作）</p>`;
+    if(st.asg&&st.asg.length)h+=`<p class="c" style="text-align:center">已指定：${st.asg.map(x=>esc(st.players[x.j].name)+'×'+x.n).join('、')}</p>`;
+    h+='<div style="text-align:center">'+t.map(j=>`<button onclick="pick(${j})">${esc(st.players[j].name)}${q==8?'（加倍）':''}</button>`).join('')+((q==8||q==6)?'<button class="g" onclick="pick(-1)">不使用</button>':'')+'</div>';
+  }else if(play)h+=`<p class="c" style="text-align:center">等待 ${esc(P.name)} 行動…</p>`;
+  if(play&&isHost&&!mine)h+='<button class="g" onclick="skipTurn()">跳過此玩家（房主）</button>';
+  h+='<h3>戰況</h3><div class="log">'+st.log.slice(-12).reverse().map(l=>'<div>'+esc(l)+'</div>').join('')+'</div>';
+  a.innerHTML=h;
+}
+function render(){
+  document.body.classList.toggle('ingame',!!room);
+  room?roomView():lobby();
+}
+try{$('#chars-list').innerHTML=Object.values(CH).map(c=>`<div class="card"><b>${esc(c.n)}</b>（生命 ${c.l}）<br><span class="c" style="font-size:14px">${esc(c.d)}</span></div>`).join('')}catch(e){}
+render();connect();
+
+</script>
+</body>
+</html>
