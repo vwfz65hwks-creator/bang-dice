@@ -3,7 +3,9 @@ const http = require('http'), fs = require('fs'), path = require('path');
 const { WebSocketServer } = require('ws');
 const G = require('./public/game.js');
 
+const SERVER_VER = 7;
 const PORT = process.env.PORT || 3000;
+const OFFLINE_MS = process.env.OFFLINE_MS !== undefined ? +process.env.OFFLINE_MS : 15000;
 const BOT_DELAY = process.env.BOT_DELAY !== undefined ? +process.env.BOT_DELAY : 900;
 const TICK = +process.env.TICK || 250;
 const PUB = path.join(__dirname, 'public');
@@ -18,7 +20,7 @@ const server = http.createServer((req, res) => {
   if (!f.startsWith(PUB)) { res.writeHead(403); return res.end(); }
   fs.readFile(f, (e, d) => {
     if (e) { res.writeHead(404); return res.end('Not found'); }
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream' });
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
     res.end(d);
   });
 });
@@ -28,7 +30,7 @@ const rooms = new Map();  // code -> { st, key, keyAt, active }
 const conns = new Map();  // playerId -> ws
 const where = new Map();  // playerId -> room code
 
-const send = (ws, o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
+const send = (ws, o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(Object.assign({ sv: SERVER_VER }, o))); };
 const humans = st => st.players.filter(p => !p.bot && !p.left);
 
 function mask(st, id) {
@@ -70,6 +72,16 @@ function removeFrom(code, id) {
   if (st.host === id) st.host = hs[0].id;
   pushRoom(code); pushLobby();
 }
+// 同名玩家自動加上數字區分：小明、小明2、小明3…
+function uniqueName(st, name) {
+  const used = new Set(st.players.map(p => p.name.toLowerCase()));
+  if (!used.has(name.toLowerCase())) return name;
+  for (let k = 2; k < 100; k++) {
+    const n = name.slice(0, 10) + k;
+    if (!used.has(n.toLowerCase())) return n;
+  }
+  return name.slice(0, 8) + Math.floor(100 + Math.random() * 900);
+}
 const mine = (st, id) => st.status === 'play' && G.cur(st).id === id;
 
 function handle(ws, m) {
@@ -101,7 +113,7 @@ function handle(ws, m) {
       const t = rooms.get(String(m.code));
       if (!t || t.st.status !== 'lobby') return send(ws, { t: 'err', m: '找不到這個房間，或遊戲已經開始' });
       if (t.st.players.length >= 8) return send(ws, { t: 'err', m: '房間已滿' });
-      t.st.players.push({ id, name, online: true }); t.active = Date.now();
+      t.st.players.push({ id, name: uniqueName(t.st, name), online: true }); t.active = Date.now();
       where.set(id, t.st.code); pushRoom(t.st.code); pushLobby(); return;
     }
     case 'leave': {
@@ -115,7 +127,7 @@ function handle(ws, m) {
     case 'addBot': {
       if (st.status !== 'lobby' || st.host !== id || st.players.length >= 8) return;
       const n = st.players.filter(p => p.bot).length + 1;
-      st.players.push({ id: 'bot' + Math.random().toString(36).slice(2, 8), name: '🤖電腦' + n, bot: true, online: true }); break;
+      st.players.push({ id: 'bot' + Math.random().toString(36).slice(2, 8), name: uniqueName(st, '🤖電腦' + n), bot: true, online: true }); break;
     }
     case 'delBot': {
       if (st.status !== 'lobby' || st.host !== id) return;
@@ -182,7 +194,7 @@ setInterval(() => {
     const p = G.cur(st);
     let delay = null;
     if (p.bot) delay = BOT_DELAY;
-    else if (p.online === false && now - (p.offAt || 0) > (p.left ? 0 : 15000)) delay = BOT_DELAY * 1.5;
+    else if (p.online === false && now - (p.offAt || 0) > (p.left ? 0 : OFFLINE_MS)) delay = BOT_DELAY * 1.5;
     if (delay === null) { r.key = ''; continue; }
     const key = [st.turn, st.rolls, st.phase, st.queue.length, st.log.length].join();
     if (key !== r.key) { r.key = key; r.keyAt = now; continue; }
